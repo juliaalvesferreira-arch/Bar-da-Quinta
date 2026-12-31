@@ -513,8 +513,7 @@ A.proposta = d => {
   const lista2 = l => l.join(' • ');
   por($('#proposta'), h`<div class="pbar"><button class="bt" data-a="imprimir">Salvar em PDF</button><button class="bt v" data-a="sairProposta">Voltar</button></div>
   ${pg('y o-capa', h`<div class="o-e1">Proposta para</div><div class="o-nome" data-fit>${q.cliente}</div>${im('hero', 'o-hero')}<div class="o-info o-cx">${[['Data', dataBR(q.data) || 'A definir'], ['Convidados', `${q.convidados} pessoas`], ['Evento', q.tipo], ['Local', q.local || 'A definir']].map(([a, b]) => h`<div><span>${a}</span><p>${b}</p></div>`)}</div>`)}
-  ${pg('y', h`<div class="o-pac o-ou">O que está incluso</div><div class="o-in">${[
-    ['n-bar-branco', '50% 88%', 'Mobiliário', ['Balcão à sua escolha:', 'Clássico branco', 'Colonial azul', 'Bike Bar']],
+  ${pg('y', h`<div class="o-pac o-ou">O que está incluso</div><div class="o-in"><div class="o-cx"><div class="o-3b">${[['bar-branco', '45% 75%', 'Clássico branco'], ['bar-azul', '20% 88%', 'Colonial azul'], ['bar-ripado', '40% 90%', 'Bar ripado']].map(([f, pos, n]) => h`<div><img src="${f}.jpg" alt="" style="object-position:${pos}"><p>${n}</p></div>`)}</div><p class="o-t">Mobiliário</p><p>Escolha o balcão que mais combina com o seu evento</p></div>${[
     ['n-bartender', '50% 22%', 'Equipe', ['Bartenders experientes', 'Barbacks', 'Quantidade de acordo com os convidados']],
     ['p-frutas', '50% 60%', 'Ingredientes', ['Frutas frescas', 'Bebidas do pacote escolhido', 'Insumos para todos os drinks']],
     ['bar-frutas', '50% 82%', 'Equipamentos', ['Material completo de bar', 'Decoração do balcão', copos]]
