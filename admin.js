@@ -98,6 +98,20 @@ function cronograma({ total, forma, entradaPct, avistaPct, parcelas, inicio, dat
   return l;
 }
 
+// Parcelas do Pix pela data: uma por mês que falta até o evento. Só a última pode cair no próprio limite de quitação.
+function maxPix(dataEvento, diasQuitacao, inicio) {
+  const limite = maisDias(dataEvento, -(diasQuitacao || 0));
+  let n = 0; while (n < 60 && maisMeses(inicio, n + 1) <= limite) n++;
+  if (n < 60 && maisMeses(inicio, n + 1) <= dataEvento && (n ? maisMeses(inicio, n) : inicio) < limite) n++;
+  return Math.max(1, n);
+}
+// Termos do orçamento já com o número de parcelas que vale hoje. Evento fechado guarda o que foi combinado.
+function termosDe(q) {
+  const t = q.termos; if (q.status === 'fechado' || !q.data) return t;
+  const m = maxPix(q.data, t.diasQuitacao, hoje());
+  return { ...t, parcelasPix: t.pixManual ? Math.min(Math.max(1, t.parcelasPix || 1), m) : m };
+}
+
 // ── leitura de contrato ──
 const MESES = { janeiro: 1, fevereiro: 2, marco: 3, abril: 4, maio: 5, junho: 6, julho: 7, agosto: 8, setembro: 9, outubro: 10, novembro: 11, dezembro: 12 };
 const semAcento = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -204,7 +218,7 @@ const CAIP = ['Caipirinhas gourmet', 'Ginger Berry, Lemon Fresh, Pineapple e fru
   SODA = ['Festival soda italiana', 'Morango, maçã verde, tangerina, frutas vermelhas, limão siciliano, gengibre e curaçao blue'], MOS = 'Festival de Moscow Mule';
 const DETALHES = {
   Standard: { escolha: 2, bebidas: ['Vodka Smirnoff', 'Saquê Sakeih', 'Cachaça Velho Barreiro', 'Rum Montilla'], incluso: ['Copos descartáveis', 'Mobiliário', EQ],
-    drinks: [['Caipirinhas gourmet', 'Limão, abacaxi e frutas vermelhas'], SODA, ['Moscow Mule', 'Limão, soda, vodka e espuma de gengibre']] },
+    drinks: [['Caipirinhas gourmet', 'Frutas vermelhas e combinações de frutas à sua escolha'], SODA, ['Moscow Mule', 'Limão, soda, vodka e espuma de gengibre']] },
   Prata: { escolha: 3, bebidas: ['Vodka Smirnoff', 'Saquê Sakeih', 'Cachaça Velho Barreiro', 'Rum Bacardi', 'Gin Seagers', 'Energético Baly'], incluso: ['Copos e taças de vidro', 'Mobiliário', EQ],
     drinks: [CAIP, GIN, [MOS, 'Tradicional, frutas vermelhas e maracujá'], SODA] },
   Ouro: { escolha: 3, bebidas: ['Vodka Absolut', 'Saquê Azuma Kirin', 'Cachaça Sagatiba', 'Rum Bacardi', 'Gin Gordon’s', 'Energético Baly'], incluso: ['Copos e taças de vidro', 'Mobiliário', EQ, 'Logo personalizado nos drinks'],
@@ -409,13 +423,15 @@ ${cp('cliente', 'Cliente', E.cliente)}${cp('telefone', 'WhatsApp', E.telefone, '
 <div class="f"><label>Tipo<select data-k="tipo">${opt([...new Set([...TIPOS, E.tipo])], E.tipo)}</select></label>${cp('data', 'Data', E.data, 'type="date"')}</div>${cp('local', 'Local', E.local)}${cp('convidados', 'Convidados', E.convidados, INT)}</section>
 <section class="bx"><h2>Serviços adicionais</h2>${E.extras.map((e, i) => h`<div class="ex"><input type="checkbox" id="x${i}" data-k="extras.${i}.ativo" data-t="b" ${raw(e.ativo ? 'checked' : '')}><label for="x${i}">${e.nome}${e.inclusoEm?.length ? h`<small> incluso: ${e.inclusoEm.join(', ')}</small>` : ''}</label><input class="num" aria-label="Valor de ${e.nome}" data-k="extras.${i}.valor" value="${num2(e.valor)}" ${raw(DEC)}></div>`)}<button class="bt v p" data-a="addExtra">Adicionar outro serviço</button></section>
 <section class="bx pilha"><h2>Ajustes</h2><div class="f">${cp('deslocamento', 'Deslocamento (R$)', num2(E.deslocamento), DEC)}${cp('desconto', 'Desconto (R$)', num2(E.desconto), DEC)}</div>
-<div class="f">${cp('termos.entradaPct', 'Entrada (%)', qt(E.termos.entradaPct), DEC)}${cp('termos.avistaPct', 'Desconto à vista (%)', qt(E.termos.avistaPct), DEC)}${cp('termos.parcelasPix', 'Parcelas no Pix', E.termos.parcelasPix, INT)}${cp('termos.parcelasCartao', 'Parcelas no cartão', E.termos.parcelasCartao, INT)}${cp('termos.diasQuitacao', 'Quitação (dias antes)', E.termos.diasQuitacao, INT)}${cp('validade', 'Válida até', E.validade, 'type="date"')}${cp('horas', 'Horas de serviço', E.horas, INT)}${cp('escolha', 'Drinks à escolha', E.escolha, INT + ' placeholder="Padrão"')}</div>${cp('cortesia', 'Cortesia', E.cortesia, 'placeholder="Ex.: personalização nos drinks"')}</section></div>
+<div class="f">${cp('termos.entradaPct', 'Entrada (%)', qt(E.termos.entradaPct), DEC)}${cp('termos.avistaPct', 'Desconto à vista (%)', qt(E.termos.avistaPct), DEC)}${cp('termos.parcelasPix', 'Parcelas no Pix', termosDe(E).parcelasPix, INT)}${cp('termos.parcelasCartao', 'Parcelas no cartão', E.termos.parcelasCartao, INT)}${cp('termos.diasQuitacao', 'Quitação (dias antes)', E.termos.diasQuitacao, INT)}${cp('validade', 'Válida até', E.validade, 'type="date"')}${cp('horas', 'Horas de serviço', E.horas, INT)}${cp('escolha', 'Drinks à escolha', E.escolha, INT + ' placeholder="Padrão"')}</div>${cp('cortesia', 'Cortesia', E.cortesia, 'placeholder="Ex.: personalização nos drinks"')}</section></div>
 <div class="pk">${PACOTES.map(p => h`<article><h3>${p}</h3><div data-r="${p}"></div><label>Valor do pacote (R$)<input class="num" data-k="manual.${p}" data-t="m" ${raw('inputmode="decimal"')} value="${num2(E.manual[p])}"></label><label class="ck"><input type="checkbox" data-mostrar="${p}" ${raw(E.mostrar.includes(p) ? 'checked' : '')}>Mostrar na proposta</label>${E.status !== 'fechado' ? h`<button class="bt v p" data-a="fecharEvento" data-p="${p}">Fechar evento</button>` : ''}</article>`)}</div></div>`;
 function atualizarEditor() {
+  const px = $('[data-k="termos.parcelasPix"]'), T = termosDe(E);
+  if (px && document.activeElement !== px) px.value = T.parcelasPix;
   const mesmo = S.eventos.filter(e => e.data && e.data === E.data);
   por($('#conf'), mesmo.length && E.status !== 'fechado' ? h`<p class="nt">Já existe evento fechado em ${dataBR(E.data)}: ${mesmo.map(e => e.cliente).join(', ')}.</p>` : '');
   for (const p of PACOTES) {
-    const c = conta(E, p), g = pagamento(c.total, E.termos), auto = precoPacote(E.regra, p, E.convidados);
+    const c = conta(E, p), g = pagamento(c.total, T), auto = precoPacote(E.regra, p, E.convidados);
     por($(`[data-r="${p}"]`), h`<div class="t">${brl(c.total)}</div><p class="m">${brl(c.porPessoa)} por pessoa</p><dl style="margin-top:10px">${c.somaExtras > 0 && h`<div><dt>Adicionais</dt><dd>${brl(c.somaExtras)}</dd></div>`}${E.deslocamento > 0 && h`<div><dt>Deslocamento</dt><dd>${brl(E.deslocamento)}</dd></div>`}${E.desconto > 0 && h`<div><dt>Desconto</dt><dd>−${brl(E.desconto)}</dd></div>`}<div><dt>Entrada</dt><dd>${brl(g.entrada)}</dd></div><div><dt>Pix ${g.parcelas.length}x</dt><dd>${brl(g.parcelas[0])}</dd></div><div><dt>À vista</dt><dd>${brl(g.avista)}</dd></div></dl>`);
     $(`[data-k="manual.${p}"]`).placeholder = num2(auto.total);
   }
@@ -424,7 +440,7 @@ document.addEventListener('input', e => {
   const el = e.target;
   if (tela === 'editor' && el.dataset.k && el.closest('#tela')) {
     const t = el.dataset.t, v = t === 'b' ? el.checked : t === 'n' ? lerNumero(el.value) : t === 'i' ? (el.value === '' ? '' : Math.max(0, Math.floor(+el.value) || 0)) : t === 'm' ? (el.value.trim() === '' ? '' : lerNumero(el.value)) : el.value;
-    const ks = el.dataset.k.split('.'), u = ks.pop(); ks.reduce((o, k) => o[k], E)[u] = v; atualizarEditor();
+    const ks = el.dataset.k.split('.'), u = ks.pop(); ks.reduce((o, k) => o[k], E)[u] = v; if (u === 'parcelasPix') E.termos.pixManual = v !== ''; atualizarEditor();
   }
   if (el.dataset.mostrar) { E.mostrar = PACOTES.filter(p => $(`[data-mostrar="${p}"]`).checked); }
 });
@@ -442,7 +458,7 @@ A.salvarOrc = async () => {
   await gravar(ops, 'Orçamento salvo'); menu();
 };
 function resumo(q) {
-  const t = q.termos;
+  const t = termosDe(q);
   return [`*Bar da Quinta* | Orçamento para ${q.cliente || 'seu evento'}`, [q.tipo, dataBR(q.data), q.local, `${q.convidados} pessoas`].filter(Boolean).join(' · '), '',
     ...q.mostrar.flatMap(p => { const c = conta(q, p), g = pagamento(c.total, t); return [`*${p}*: ${brl(c.total)}`, `Entrada ${brl(g.entrada)} + Pix em até ${g.parcelas.length}x de ${brl(g.parcelas[0])}`, `À vista: ${brl(g.avista)}`, '']; }),
     `Cartão em até ${t.parcelasCartao}x, com a taxa repassada.`, `Quitação até ${t.diasQuitacao} dias antes do evento.`, `Proposta válida até ${dataBR(q.validade)}.`].join('\n');
@@ -458,12 +474,12 @@ const lanc = (l, ev, forma) => l.map(x => ({ id: novoId(), tipo: 'receita', desc
 A.fecharEvento = d => {
   if (!validarOrc()) return;
   if (!E.data) { aviso('Informe a data do evento antes de fechar.'); $('[data-k="data"]').focus(); return; }
-  const c = conta(E, d.p), t = E.termos;
-  const crono = f => cronograma({ total: c.total, forma: f.forma, entradaPct: t.entradaPct, avistaPct: t.avistaPct, parcelas: +f.parcelas || 1, inicio: f.inicio || hoje(), dataEvento: E.data, diasQuitacao: t.diasQuitacao });
-  janela(`Fechar ${d.p}`, h`<p>${E.cliente}, ${dataBR(E.data)}, ${E.convidados} pessoas. Total de <b>${brl(c.total)}</b>.</p><div class="f"><label>Pagamento<select name="forma"><option value="pix">Entrada + Pix parcelado</option><option value="avista">À vista (−${qt(t.avistaPct)}%)</option><option value="cartao">Cartão de crédito</option></select></label><label>Parcelas<input name="parcelas" type="number" min="1" max="24" value="${t.parcelasPix}"></label><label>Primeiro pagamento<input name="inicio" type="date" value="${hoje()}" required></label></div><div id="crono"></div>`, {
+  const c = conta(E, d.p), t = termosDe(E);
+  const crono = f => cronograma({ total: c.total, forma: f.forma, entradaPct: t.entradaPct, avistaPct: t.avistaPct, parcelas: Math.min(+f.parcelas || 1, maxPix(E.data, t.diasQuitacao, f.inicio || hoje())), inicio: f.inicio || hoje(), dataEvento: E.data, diasQuitacao: t.diasQuitacao });
+  janela(`Fechar ${d.p}`, h`<p>${E.cliente}, ${dataBR(E.data)}, ${E.convidados} pessoas. Total de <b>${brl(c.total)}</b>.</p><div class="f"><label>Pagamento<select name="forma"><option value="pix">Entrada + Pix parcelado</option><option value="avista">À vista (−${qt(t.avistaPct)}%)</option><option value="cartao">Cartão de crédito</option></select></label><label>Parcelas<input name="parcelas" type="number" min="1" max="${maxPix(E.data, t.diasQuitacao, hoje())}" value="${t.parcelasPix}"></label><label>Primeiro pagamento<input name="inicio" type="date" value="${hoje()}" required></label></div><div id="crono"></div>`, {
     ok: 'Fechar evento', fn: async f => {
       const ev = { id: novoId(), cliente: E.cliente.trim(), telefone: E.telefone, tipo: E.tipo, data: E.data, local: E.local, convidados: E.convidados, pacote: d.p, total: soma(crono(f)), extras: c.extras.map(e => e.nome), orcamentoId: E.id, obs: '', estoqueBaixado: false };
-      E.status = 'fechado';
+      E.status = 'fechado'; E.termos = { ...t, parcelasPix: Math.max(1, +f.parcelas || t.parcelasPix) };
       const ops = [['set', 'eventos', ev], ['set', 'orcamentos', { ...structuredClone(E), fechadoCom: d.p }], ...lanc(crono(f), ev, f.forma).map(x => ['set', 'financeiro', x])];
       const p = acha('solicitacoes', E.pedidoId); if (p) ops.push(['set', 'solicitacoes', { ...p, status: 'fechado' }]);
       try { await gravar(ops, 'Evento fechado. Já está no calendário e no financeiro.'); } catch (x) { E.status = 'aberto'; throw x; }
@@ -475,28 +491,60 @@ A.fecharEvento = d => {
 };
 
 // ───────── proposta (impressão em PDF) ─────────
+const VISUAL = { Standard: ['v', 'r-vermelho', 'r-mule'], Prata: ['r', 'pac-prata', 'r-rosa'], Ouro: ['y', 'pac-ouro', 'r-caju'], Premium: ['a', 'r-aperol', 'r-soda'] };
+const CARTA = [['Piña Colada', 'd-pina', 'Abacaxi, leite de coco e rum'],
+  ['Limonada Suíça', 'd-limonada', 'Limão, leite de coco e rum'],
+  ['Pink Cocktail', 'd-pink', 'Morango, leite de coco e vodka'],
+  ['Coconut', 'd-coconut', 'Coco, leite condensado e rum'],
+  ['Mojito', 'd-mojito', 'Tradicional, cranberry ou maçã verde'],
+  ['Blue Lagoon', 'd-blue', 'Curaçao blue, limão e vodka'],
+  ['Sereia Azul', 'd-azul', 'Gin, curaçau blue, abacaxi e limão'],
+  ['Xeque Mate', 'd-xeque', 'Chá mate, guaraná e rum'],
+  ['Sunrise', 'd-sunrise', 'Morango, laranja e vodka'],
+  ['Jambu Drink', 'd-jambu', 'Cachaça de jambu, limão e soda'],
+  ['Paraíso Verde', 'd-verde', 'Vodka, kiwi, limão e soda'],
+  ['Paixão Vermelha', 'd-rubro', 'Vodka, maracujá e morango']];
 A.proposta = d => {
   const q = d.id ? acha('orcamentos', d.id) : E;
   if (!d.id && !validarOrc()) return;
-  const t = q.termos, topo = h`<div class="tp">Bar da Quinta<i></i><img src="logo.png" alt=""></div>`;
-  const pg = x => h`<section class="pg"><div class="pi">${x}</div></section>`;
-  const cli = [['Cliente', q.cliente], ['Local', q.local || 'A definir'], ['Data do evento', dataBR(q.data) || 'A definir'], ['Convidados', `${q.convidados} pessoas`]];
+  const t = termosDe(q), im = (n, c) => h`<img class="${c}" src="${n}.webp" alt="">`;
+  const pg = (c, x) => h`<section class="pg o-${c}"><div class="pi"><div class="o-tp">Bar da Quinta<i></i><img src="logo.png" alt=""></div>${x}</div></section>`;
+  const copos = !q.mostrar.includes('Standard') ? 'Copos e taças de vidro' : q.mostrar.length === 1 ? 'Copos descartáveis' : 'Copos e taças de vidro (descartáveis no Standard)';
+  const lista2 = l => l.join(' • ');
   por($('#proposta'), h`<div class="pbar"><button class="bt" data-a="imprimir">Salvar em PDF</button><button class="bt v" data-a="sairProposta">Voltar</button></div>
-  ${pg(h`<img class="bg" src="hero.webp" alt="" style="left:9%;width:82%;bottom:-6%;filter:brightness(.55)">${topo}<div style="position:absolute;inset:0 0 4em;display:grid;place-items:center;align-content:center;text-align:center"><img src="logo.png" alt="" style="width:9em"><h1 style="margin-top:.2em">Drinks para o seu evento</h1></div><div class="fx pc cli">${cli.map(([a, b]) => h`<div><small>${a}</small><b>${b}</b></div>`)}</div>`)}
+  ${pg('y o-capa', h`<div class="o-e1">Proposta para</div><div class="o-nome" data-fit>${q.cliente}</div>${im('hero', 'o-hero')}<div class="o-info o-cx">${[['Data', dataBR(q.data) || 'A definir'], ['Convidados', `${q.convidados} pessoas`], ['Evento', q.tipo], ['Local', q.local || 'A definir']].map(([a, b]) => h`<div><span>${a}</span><p>${b}</p></div>`)}</div>`)}
+  ${pg('y', h`<div class="o-pac o-ou">O que está incluso</div><div class="o-in">${[
+    ['n-bar-branco', '50% 88%', 'Mobiliário', ['Balcão à sua escolha:', 'Clássico branco', 'Colonial azul', 'Bike Bar']],
+    ['n-bartender', '50% 22%', 'Equipe', ['Bartenders experientes', 'Barbacks', 'Quantidade de acordo com os convidados']],
+    ['p-frutas', '50% 60%', 'Ingredientes', ['Frutas frescas', 'Bebidas do pacote escolhido', 'Insumos para todos os drinks']],
+    ['bar-frutas', '50% 82%', 'Equipamentos', ['Material completo de bar', 'Decoração do balcão', copos]]
+  ].map(([f, pos, a, l]) => h`<div class="o-cx"><img src="${f}.jpg" alt="" style="object-position:${pos}"><p class="o-t">${a}</p>${l.map(x => h`<p>${x}</p>`)}</div>`)}</div>`)}
   ${q.mostrar.map(p => {
-    const D = DETALHES[p], c = conta(q, p), g = pagamento(c.total, t), im = `pac-${p.toLowerCase()}.webp`, ult = g.parcelas.at(-1);
+    const D = DETALHES[p], [cor, i1, i2] = VISUAL[p], c = conta(q, p), g = pagamento(c.total, t), n = g.parcelas.length, ult = g.parcelas.at(-1);
     const linhas = [['Pacote', c.pacoteValor], ...c.extras.map(e => [e.nome, e.incluso ? null : e.valor]), ...(q.deslocamento > 0 ? [['Taxa de deslocamento', q.deslocamento]] : []), ...(q.desconto > 0 ? [['Desconto', -q.desconto]] : [])];
     const opc = q.extras.filter(e => !e.ativo && !(e.inclusoEm || []).includes(p) && e.valor > 0);
-    return h`${pg(h`<img class="bg" src="${im}" alt="" style="right:2%;top:14%;height:80%;max-width:24%">${topo}<h1 style="position:absolute;left:.8em;top:1.75em">${p}</h1><div class="co cp"><div class="pc"><h2>Bebidas</h2><ul>${D.bebidas.map(b => h`<li>${b}</li>`)}</ul><h2 style="margin-top:.7em">Incluso</h2><ul>${[...D.incluso, `${q.horas || 5} horas de serviço`, ...(q.cortesia ? [`${q.cortesia} (cortesia)`] : [])].map(b => h`<li>${b}</li>`)}</ul></div><div class="pc"><h2>Drinks</h2><div class="dk">${D.drinks.map(([a, b]) => h`<div><b>${a}</b><small>${b}</small></div>`)}<div><b>+${q.escolha || D.escolha} drinks à sua escolha</b></div></div></div></div>`)}
-    ${pg(h`<img class="bg" src="${im}" alt="" style="right:2%;top:14%;height:80%;max-width:24%;filter:brightness(.7)">${topo}<h1 style="position:absolute;left:.8em;top:1.75em">Orçamento ${p}</h1><div class="co cv"><div class="st"><div class="pc"><small>Valor total</small><div class="big">${brl(c.total)}</div>${linhas.length > 1 ? linhas.map(([a, b]) => h`<div class="ln"><span>${a}</span><span>${b === null ? 'Incluso' : b < 0 ? `−${brl(-b)}` : brl(b)}</span></div>`) : h`<div class="ln"><span>Por pessoa</span><span>${brl(c.porPessoa)}</span></div>`}</div>
-    ${opc.length > 0 && h`<div class="pc"><h2>Adicionais opcionais</h2>${opc.map(e => h`<div class="ln"><span>${e.nome}</span><span>${brl(e.valor)}</span></div>`)}</div>`}<div class="pc"><small>Proposta válida até</small><b style="display:block;font-size:1.6em;font-weight:600;line-height:1.3">${dataBR(q.validade)}</b></div></div>
-    <div class="pc" style="align-self:start"><h2>Condições de pagamento</h2><div class="cd"><small>Reserva</small><b>${qt(t.entradaPct)}% de entrada: ${brl(g.entrada)}</b><small>Para garantir data e condições comerciais</small></div><div class="cd"><small>Pix</small><b>Em até ${g.parcelas.length}x de ${brl(g.parcelas[0])}</b><small>Saldo após a entrada${ult !== g.parcelas[0] ? `, última parcela de ${brl(ult)}` : ''}</small></div><div class="cd"><small>Cartão de crédito</small><b>Em até ${t.parcelasCartao}x</b><small>A taxa de juros será repassada ao cliente</small></div><div class="cd"><small>À vista</small><b>${qt(t.avistaPct)}% de desconto: ${brl(g.avista)}</b></div></div></div>
-    <div class="pl"><small style="color:#eee">Quitação total</small><b>até ${t.diasQuitacao} dias antes do evento</b>${q.data && h`<small style="color:#eee">(até ${dataBR(maisDias(q.data, -t.diasQuitacao))})</small>`}</div>`)}`;
+    const ln = (a, b) => h`<div class="o-ln"><span>${a}</span><span>${b}</span></div>`;
+    return h`${pg(cor, h`<div class="o-pac" data-fit>${p}</div><div class="o-dk" data-cabe>${[...D.drinks, [`+${q.escolha || D.escolha} drinks à sua escolha`, 'Você escolhe na carta']].map(([a, b]) => h`<div><p class="o-t">${a}</p><p>${b}</p></div>`)}</div>${im(i1, 'o-copo')}<div class="o-e2">${q.horas || 5} horas de bar</div>
+    <div class="o-pe o-cx" data-cabe><div><p class="o-t">Bebidas</p><p>${lista2(D.bebidas)}</p></div><div><p class="o-t">Incluso</p><p>${lista2(D.incluso)}${q.cortesia ? h`<br>Cortesia: ${q.cortesia}` : ''}</p></div></div>`)}
+    ${pg(cor + ' o-orc', h`<div class="o-esq o-cx">${im(i2, 'o-c2')}<div class="o-e3">Pacote ${p}, ${q.convidados} pessoas</div><div class="o-val" data-fit>${brl(c.total)}</div><div class="o-lns" data-cabe>${linhas.length > 1 ? linhas.map(([a, b]) => ln(a, b === null ? 'Incluso' : b < 0 ? `−${brl(-b)}` : brl(b))) : ln('Por pessoa', brl(c.porPessoa))}${opc.length > 0 && h`<p class="o-t">Para adicionar</p>${opc.map(e => ln(e.nome, `+ ${brl(e.valor)}`))}`}</div><div class="o-vld">Válida até ${dataBR(q.validade)}</div></div>
+    <div class="o-dir"><div class="o-tit">Como pagar</div><div class="o-pg"><div class="o-pix"><p>Entrada de ${qt(t.entradaPct)}% + Pix</p><p class="o-n" data-fit>${brl(g.entrada)} + ${n}x ${brl(g.parcelas[0])}</p><div class="o-bol"><i>Entrada</i>${n <= 12 ? g.parcelas.map((_, k) => h`<i>${k + 1}</i>`) : h`<i>${n} parcelas</i>`}</div>${g.parcelas[0] - ult > .02 ? h`<p>Última parcela de ${brl(ult)}</p>` : ''}</div>
+    <div class="o-dois"><div><p>À vista, ${qt(t.avistaPct)}% de desconto</p><p class="o-n" data-fit>${brl(g.avista)}</p></div><div><p>Cartão, taxa repassada</p><p class="o-n" data-fit>Até ${t.parcelasCartao}x</p></div></div></div>
+    <div class="o-q">Quitação até ${t.diasQuitacao} dias antes do evento${q.data ? `: ${dataBR(maisDias(q.data, -t.diasQuitacao))}` : ''}</div></div>`)}`;
   })}
-  ${pg(h`<img class="bg" src="brinde.webp" alt="" style="left:50%;transform:translateX(-50%);bottom:0;height:70%;filter:brightness(.6)">${topo}<div style="position:absolute;inset:0;display:grid;place-items:center;align-content:center;text-align:center"><h1>Vamos brindar juntos?</h1></div><div class="fx pc cli" style="grid-template-columns:repeat(3,1fr);text-align:center"><b>(11) 95730-9916</b><b>@_bardaquinta</b><b style="font-size:1.4em">bardaquintaa@gmail.com</b></div>`)}`);
+  ${pg('k', h`<div class="o-gr"><div class="o-g0">Drinks à sua escolha</div>${CARTA.map(([a, b, x]) => h`<div>${im(b, '')}<p class="o-t">${a}</p><p>${x}</p></div>`)}<div class="o-mais"><p class="o-t">E muito mais</p><p>Temos muitas outras opções na nossa carta</p></div></div>`)}
+  ${pg('y', h`<img class="o-foto" src="equipe-azul.jpg" alt=""><div class="o-fim">Vamos brindar juntos?</div><div class="o-ct">${[['WhatsApp', '(11) 95730-9916'], ['Instagram', '@_bardaquinta'], ['E-mail', 'bardaquintaa@gmail.com']].map(([a, b]) => h`<div><span>${a}</span><p>${b}</p></div>`)}</div>`)}`);
   $('#proposta').hidden = false; $('#app').hidden = true; scrollTo(0, 0);
-  // reduz a letra só dos blocos que não cabem na página
-  for (const el of $$('.co > *', $('#proposta'))) for (let k = parseFloat(getComputedStyle(el).fontSize) / parseFloat(getComputedStyle(el.parentNode).fontSize); k > .5 && el.scrollHeight > el.parentNode.clientHeight + 1; k -= .03) el.style.fontSize = k + 'em';
+  // nomes e valores compridos diminuem até caber na página
+  const ajustar = () => {
+    const menor = (el, ok) => {
+      el.removeAttribute('style'); const o = el.offsetParent;
+      // prende a caixa em % da página para só a letra encolher
+      if (getComputedStyle(el).position === 'absolute') { const W = o.clientWidth / 100, H = o.clientHeight / 100, b = [el.offsetLeft / W, el.offsetTop / H, el.offsetWidth / W, el.offsetHeight / H]; ['left', 'top', 'width', 'height'].forEach((k, i) => { el.style[k] = b[i] + '%'; }); }
+      const f = parseFloat(getComputedStyle(el).fontSize) / parseFloat(getComputedStyle(el.parentNode).fontSize); for (let k = f; k > f * .25 && !ok(); k -= f * .02) el.style.fontSize = k + 'em'; };
+    for (const el of $$('[data-fit]', $('#proposta'))) menor(el, () => el.scrollWidth <= el.clientWidth + 1);
+    for (const el of $$('[data-cabe]', $('#proposta'))) menor(el, () => el.scrollHeight <= el.clientHeight + 1);
+  };
+  ajustar(); document.fonts?.ready.then(ajustar);
   document.title = `Proposta ${q.cliente} - Bar da Quinta`;
 };
 A.imprimir = () => print();
@@ -724,7 +772,7 @@ V.ajustes = () => h`${cab('Ajustes', h`<button class="bt" data-a="salvarAjustes"
 <section class="bx pilha"><h2>Preço dos pacotes</h2><label>Convidados de referência<input name="convidadosRef" type="number" min="1" value="${cfg.convidadosRef}" required></label><div class="f">${PACOTES.map(p => h`<label>${p} (R$)<input name="base.${p}" inputmode="decimal" value="${num2(cfg.base[p])}" required></label>`)}</div>
 <div class="f"><label>A cada (convidados)<input name="passo" type="number" min="1" value="${cfg.passo}" required></label><label>Variação por pessoa (R$)<input name="variacao" inputmode="decimal" value="${num2(cfg.variacao)}" required></label></div><label>Cálculo<select name="modo">${opt([['faixa', 'Por faixa'], ['proporcional', 'Gradual']], cfg.modo)}</select></label><label class="ck"><input type="checkbox" name="travarTotal" ${raw(cfg.travarTotal ? 'checked' : '')}>Travar queda do total</label><div id="tabela" class="tb"></div></section>
 <div class="pilha"><section class="bx"><h2>Serviços adicionais</h2>${cfg.adicionais.map((a, i) => h`<div style="border-top:1px solid var(--l);padding:12px 0" data-ad="${i}"><div class="vr" style="grid-template-columns:minmax(0,1fr) 110px 40px;border:0;padding:0"><input aria-label="Nome" data-ad-n value="${a.nome}"><input class="num" aria-label="Valor" inputmode="decimal" data-ad-v value="${num2(a.valor)}"><button type="button" class="bt x p" data-a="delAdic" data-i="${i}" aria-label="Remover ${a.nome}">×</button></div><div class="ac"><small>Já incluso no:</small>${PACOTES.map(p => h`<label class="ck" style="min-height:32px"><input type="checkbox" data-ad-p="${p}" ${raw(a.inclusoEm?.includes(p) ? 'checked' : '')}>${p}</label>`)}</div></div>`)}<button type="button" class="bt v p" data-a="addAdic">Adicionar serviço</button></section>
-<section class="bx"><h2>Condições padrão</h2><div class="f"><label>Entrada (%)<input name="entradaPct" inputmode="decimal" value="${qt(cfg.entradaPct)}"></label><label>Desconto à vista (%)<input name="avistaPct" inputmode="decimal" value="${qt(cfg.avistaPct)}"></label><label>Parcelas no Pix<input name="parcelasPix" type="number" min="1" value="${cfg.parcelasPix}"></label><label>Parcelas no cartão<input name="parcelasCartao" type="number" min="1" value="${cfg.parcelasCartao}"></label><label>Quitação (dias antes)<input name="diasQuitacao" type="number" min="0" value="${cfg.diasQuitacao}"></label><label>Validade em dias<input name="diasValidade" type="number" min="1" value="${cfg.diasValidade}"></label></div></section>
+<section class="bx"><h2>Condições padrão</h2><div class="f"><label>Entrada (%)<input name="entradaPct" inputmode="decimal" value="${qt(cfg.entradaPct)}"></label><label>Desconto à vista (%)<input name="avistaPct" inputmode="decimal" value="${qt(cfg.avistaPct)}"></label><label>Parcelas no Pix (sem data)<input name="parcelasPix" type="number" min="1" value="${cfg.parcelasPix}"></label><label>Parcelas no cartão<input name="parcelasCartao" type="number" min="1" value="${cfg.parcelasCartao}"></label><label>Quitação (dias antes)<input name="diasQuitacao" type="number" min="0" value="${cfg.diasQuitacao}"></label><label>Validade em dias<input name="diasValidade" type="number" min="1" value="${cfg.diasValidade}"></label></div></section>
 <section class="bx"><h2>Cópia de segurança</h2><button type="button" class="bt v p" data-a="backup">Baixar cópia</button></section></div></form>`;
 function lerAjustes() {
   const f = $('#fa'), x = Object.fromEntries(new FormData(f)), n = k => lerNumero(x[k]);
