@@ -335,12 +335,15 @@ const baixos = () => S.estoque.filter(i => i.minimo > 0 && i.qtd <= i.minimo);
 // ───────── navegação ─────────
 const TELAS = { inicio: 'Início', pedidos: 'Pedidos', orcamentos: 'Orçamentos', calendario: 'Calendário', estoque: 'Estoque', compras: 'Compras', financeiro: 'Financeiro', contratos: 'Contratos', ajustes: 'Ajustes' };
 const PRINC = ['inicio', 'orcamentos', 'calendario', 'financeiro'];
+const ICONES = {'inicio': 'M3 11 12 4l9 7M6 10v9h12v-9', 'orcamentos': 'M7 3h8l4 4v14H7zM10 12h6M10 16h6', 'calendario': 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', 'financeiro': 'M4 19V9M10 19V5M16 19v-7M21 19H3', 'pedidos': 'M4 5h16v11h-9l-5 4v-4H4z', 'estoque': 'M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9', 'compras': 'M3 5h3l2 10h10l2-7H7M9 19h.01M17 19h.01', 'contratos': 'M6 3h12v18H6zM9 8h6M9 12h6M9 17c2-2 3 1 5-1', 'ajustes': 'M4 8h9M17 8h3M4 16h3M11 16h9M15 6v4M9 14v4', 'mais': 'M4 7h16M4 12h16M4 17h16'};
+const icone = k => ICONES[k] ? h`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONES[k]}"/></svg>` : '';
 function menu() {
   const n = { pedidos: S.solicitacoes.filter(x => x.status === 'novo').length, estoque: baixos().length, financeiro: vencidos().length };
-  por($('#nav'), h`<img src="logo.png" alt="Bar da Quinta">${Object.entries(TELAS).map(([k, t]) => h`<button data-a="ir" data-v="${k}" class="${PRINC.includes(k) ? '' : 's'}" ${raw(tela === k ? 'aria-current="page"' : '')}>${t}${n[k] ? h`<span class="n">${n[k]}</span>` : ''}</button>`)}<button class="abre" data-a="mais" aria-expanded="false">Mais${n.pedidos + n.estoque ? h`<span class="n">${n.pedidos + n.estoque}</span>` : ''}</button>${demo && h`<span class="dm s">Demonstração</span>`}<a class="fim s" href="index.html">Ver site</a>${!demo && h`<button class="s" data-a="sair">Sair</button>`}`);
+  por($('#nav'), h`<img src="logo.png" alt="Bar da Quinta">${Object.entries(TELAS).map(([k, t]) => h`<button data-a="ir" data-v="${k}" class="${PRINC.includes(k) ? '' : 's'}" ${raw(tela === k ? 'aria-current="page"' : '')}>${icone(k)}<span class="tx">${t}</span>${n[k] ? h`<span class="n">${n[k]}</span>` : ''}</button>`)}<button class="abre" data-a="mais" aria-expanded="false">${icone('mais')}<span class="tx">Mais</span>${n.pedidos + n.estoque ? h`<span class="n">${n.pedidos + n.estoque}</span>` : ''}</button>${demo && h`<span class="dm s">Demonstração</span>`}<a class="fim s" href="index.html">Ver site</a>${!demo && h`<button class="s" data-a="sair">Sair</button>`}`);
 }
 function ir(t) { tela = t; $('#nav').classList.remove('ab'); desenhar(); scrollTo(0, 0); $('#tela').focus({ preventScroll: true }); }
 function desenhar() {
+  document.body.dataset.t = tela;
   menu();
   por($('#tela'), h`${V[tela]()}`);
   if (tela === 'editor') atualizarEditor();

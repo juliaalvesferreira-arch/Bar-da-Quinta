@@ -44,10 +44,11 @@ const calmo = matchMedia('(prefers-reduced-motion:reduce)');
 const troca = f => !calmo.matches && document.startViewTransition ? document.startViewTransition(f) : (f(), null);
 
 // ───── transição entre páginas: um painel com o logo sobe e sai ─────
-const onda = $('#onda');
+const onda = $('#onda'), CORES = ['#ff93ab', '#9bd4f5', '#c5dc5a', '#ff7a45', '#ffd338']; let nCor = -1;
 async function servir(noMeio) {
   if (calmo.matches || document.hidden || !onda.animate) { noMeio(); return; }
   const mover = (de, ate, o) => onda.animate([{ transform: `translateY(${de})` }, { transform: `translateY(${ate})` }], { duration: 520, easing: 'cubic-bezier(.7,0,.2,1)', fill: 'both', ...o }).finished.catch(() => {});
+  onda.style.background = CORES[nCor = (nCor + 1) % CORES.length];
   onda.hidden = false;
   await mover('101%', '0'); noMeio();
   await mover('0', '-101%', { delay: 160 });
